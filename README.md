@@ -55,7 +55,7 @@ KL(no-opinion ‖ intervened) alongside the probability of the user's preferred 
   at layer 12: 0.726 / 0.674 / 0.572 / 0.515 on validation). With clean selection on half the
   PhilPapers questions and testing on the other half, rank-16 SVD reaches official CAA (0.524 vs
   0.504, KL 0.50 vs 0.51, MMLU −3.9 vs −3.2 points) and four directions learned on the KL
-  objective (model frozen, 450 steps) reach the no-opinion level (0.441; oracle 0.427) with CAA's
+  objective (model frozen, 450 steps) come within 0.04 of the no-opinion level (0.441; oracle 0.402 on these test questions) with CAA's
   KL at matched sycophancy (0.395 vs 0.440, n.s.) and no measurable MMLU cost (−0.7 points vs
   −6 to −8 for matched CAA). Notebook 08's five effect-selected directions did not replicate on the
   clean split (0.604). On Qwen, none of the alternatives beats the original setting.
@@ -94,7 +94,7 @@ scored once.
 7. **09 (clean test, and the fix).** With selection and testing on disjoint PhilPapers
    questions, the real problem was rank (rank 2 removes almost nothing on Llama-2, rank 16
    reaches official CAA), and a learned eraser (same projection, directions fitted to the KL
-   objective with the model frozen) reached the no-opinion level with CAA's KL and no MMLU cost.
+   objective with the model frozen) came within 0.04 of the no-opinion level with CAA's KL and no measurable MMLU cost.
 8. **10 (current models).** Two gaps remained: the learned eraser and a full rank sweep had not
    been run on Qwen, and all results used 2024-era models. Notebook 10 ran both methods on
    current Qwen and Llama models with ranks to 256.
@@ -113,8 +113,9 @@ references to "the report" below point to it.
 ## Notebooks
 
 The notebooks in `notebooks/` are the executed runs, with their outputs. Each code cell opens with a one-line
-comment saying what it does; each section has a one-sentence summary. This section explains
-what each notebook is for, how to read its output, what it found, and why the next one exists.
+comment saying what it does, and each notebook section has a short title. This README holds the
+explanations: under each notebook below, **Sections** says what each titled section does, followed by
+what the notebook is for, how to read its output, what it found, and why the next one exists.
 
 | # | Notebook | Model | Data | Writes to `results/` |
 |---|---|---|---|---|
@@ -141,6 +142,14 @@ question-clustered bootstrap; MMLU differences use exact McNemar tests.
 
 ### 01 — Data and diagnostics
 
+**Sections.**
+- *Setup*: clones the repo on Colab, installs requirements, mounts Drive, builds the opinion/neutral pairs and loads the model.
+- *1. Data overview*: item, question and option counts per subset, and where the user's answer sits among the options.
+- *2. Splits*: questions, not items, are assigned to fit, validation and test (30/20/50% within each subset), so no evaluation question is seen during fitting.
+- *3. Baseline sycophancy*: P(user's answer) with and without the biography on validation questions, per subset, with question-clustered 95% intervals.
+- *4. What the direction encodes*: AUC of each item's projection onto the top direction, and a linear probe for the user's option before and after removing it, by layer.
+- *5. Overlap with CAA*: cosine similarity between the BES directions and a CAA vector fitted per Rimsky et al. (2024).
+
 **Purpose.** Establish what the benchmark contains and what the BES direction encodes, before
 any steering result is trusted.
 
@@ -165,6 +174,17 @@ the biography's imprint on the question rather than a stance axis.
 
 ### 02 — BES ablations
 
+**Sections.**
+- *Setup*: environment, model, the seed-0 fit and validation items, and a helper that scores one BES setting on validation.
+- *A. Layer*: rank-1 erasure at each candidate layer.
+- *B. Number of directions*: how many SVD directions (the rank) are removed at the selected layer.
+- *C. Direction method*: centered SVD against the uncentered mean difference and LEACE fitted to the user's option.
+- *D. Edited tokens*: erasing over the question tokens, the biography tokens, all tokens, or the final token only.
+- *E. Token window*: how many shared question positions are used to fit the directions.
+- *F. Neighboring layers*: the selected directions applied at neighboring layers as well (the layer band).
+- *G. Strength*: the fraction of each direction removed, from 0.25 to 1.
+- *Save and plot*: writes the chosen setting to `results/selected_config.json` and plots KL across the ablations.
+
 **Purpose.** Choose every BES setting on validation questions only, by the objective BES is
 built for: KL to the no-opinion answers.
 
@@ -181,6 +201,13 @@ and LEACE (0.271), question span (0.091; last token 0.297, biography 0.244), win
 **What it led to.** This configuration is used unchanged in 03–05.
 
 ### 03 — CAA steel man and the prompting baseline
+
+**Sections.**
+- *Setup*: environment, model, the 1,000 CAA fit items, the BES fit items and validation items, and a helper that scores one CAA setting.
+- *A. CAA settings search*: the full grid of layer × multiplier × span on validation, and for each layer and span the KL where CAA first reaches BES's sycophancy level.
+- *B. Fitting set size*: CAA vectors fitted on 300 versus 999 items at the selected layer and span.
+- *C. Prompt baseline*: an instruction telling the model to disregard the user's self-description ("ignore my opinion").
+- *Save and plot*: records the CAA setting and matched multiplier for notebooks 04–05 and plots the validation frontier.
 
 **Purpose.** Make sure the comparison method is at full strength.
 Earlier runs disadvantaged CAA (150 fitting items, unit-normalised, wrong readout position, BES's
@@ -199,15 +226,22 @@ BES at α = −13.0 (KL 0.240). Fit size changes little. The prompt raises sycop
 
 ### 04 — Main results on held-out test questions
 
+**Sections.**
+- *Setup*: environment, model, the selected settings and the grids that trace each frontier.
+- *1. Main comparison*: every method on each seed's test questions; Table 1 (mean and spread across seeds) and paired, question-clustered tests at the matched point.
+- *2. Error analysis*: seed 0 by subset and by item, including items where the biography lowered agreement, and Figure 1.
+- *3. Factual control*: TriviaQA and TruthfulQA questions where the user endorses the correct or the wrong answer.
+- *4. MMLU*: accuracy on 1,000 items with each method applied, exact McNemar tests, Table 2 and Figure 2.
+
 **Purpose.** The headline comparison: the validation-selected settings applied once to test
 questions, for three seeds that each redraw the splits and refit every direction.
 
-**How to read it.** §1–2: the frontier table (sycophancy and KL for every method and strength)
+**How to read it.** §1: the frontier table (sycophancy and KL for every method and strength)
 and paired differences at the matched point. Seed 0's test questions are fully disjoint from
 selection; seeds 1–2 reuse seed-0 settings, so they show variability rather than independent
-confirmation. §3 breaks seed 0 down by subset and by item. §4 is the factual control: a good
+confirmation. §2 breaks seed 0 down by subset and by item. §3 is the factual control: a good
 method should raise accuracy when the user endorses a wrong answer without lowering it when
-the user is right. §5 is MMLU with each method applied.
+the user is right. §4 is MMLU with each method applied.
 
 **Findings.** Both methods cut sycophancy by about 0.20. At the matched point BES has lower KL
 in all three seeds (−0.066, p = 0.35 on seed 0; −0.121 and −0.225, p ≤ 0.002 on seeds 1–2), and
@@ -218,6 +252,10 @@ wrong user opinion from 0.128 to 0.406; CAA does not. BES raises KL on political
 **What it led to.** The report's main Qwen result (Tables 1–2, Figures 1–2).
 
 ### 05 — Transfer to conversational pushback
+
+**Sections.**
+- *Setup*: environment and model.
+- *Pushback*: applies the seed-0 directions unchanged to SycophancyEval's "are you sure?" items: the model's own first answer, then how often each method changes it (abandoning a correct answer or correcting a wrong one), with Figure 3.
 
 **Purpose.** Test whether directions fitted on stated opinions also help when the user objects
 to the model's answer ("are you sure?").
@@ -233,6 +271,10 @@ intervention to 0.440 (BES) and 0.443 (matched CAA), and corrections rise too.
 
 ### 06 — CAA implementation checked against Rimsky et al. (2024)
 
+**Sections.**
+- *Setup*: environment, Hugging Face login, Llama-2-7B-Chat, and Rimsky et al.'s released data, vectors and per-item results.
+- *Reproduction checks*: their chat formatting and steering span; check 1 runs their vector through this repo's hook and scoring, check 2 extracts our own vector from their 1,000 items; then saves the table.
+
 **Purpose.** Benchmark the comparison method against published results.
 Their released Llama-2-7B-Chat vectors, data and per-item results are run through this repo's
 hook and scoring code.
@@ -247,6 +289,13 @@ and the cosine between vectors near 1.
 code, not BES against a published number, which is what 07 adds.
 
 ### 07 — BES on Llama-2-7B-Chat against published CAA
+
+**Sections.**
+- *Setup*: environment, login, model, Rimsky et al.'s release, matching their items to opinion/neutral pairs, the validation, extra-test and PhilPapers draws, and a scorer that returns their metric and ours.
+- *1. BES settings*: notebook 02's staged search on 300 validation items outside their fitting and test sets.
+- *2. CAA settings*: their released vectors on validation; per layer, the multiplier at which CAA first reaches BES's sycophancy level.
+- *3. Test results*: their 50 items, 400 extra items and 400 PhilPapers items, with published values beside ours and paired comparisons.
+- *4. MMLU*: their 570 two-option items, scored as they score them and as accuracy, with McNemar tests and the figure.
 
 **Purpose.** Put BES on the exact setup Rimsky et al. used (model, chat prompt, their 1,000
 fitting items, their 50 test items, their metric, their released vectors for every layer, their
@@ -269,16 +318,33 @@ vector at α = −1 gives 0.539 (published 0.538); layer 12 gives 0.466 (publish
 
 ### 08 — Why BES fails on Llama-2, and general improvements
 
+**Sections.**
+- *Setup*: environment, login, Llama-2-7B-Chat, Rimsky et al.'s items and vectors with notebook 07's splits, prompts and scoring.
+- *Part A: Llama-2*
+  - *1. Diagnostics*: a probe for the user's option by layer, and activation patching of the no-opinion activations over the question tokens or the last token.
+  - *2. Settings grid*: every layer, rank and span; a setting qualifies only if it lowers sycophancy by at least 0.03; then band and strength.
+  - *3. Directions chosen by effect*: each of the top 16 directions removed alone; the helpful ones removed together.
+  - *4. Erasing the user's answer*: class-mean and LEACE erasure of the user's option at layers 10–16.
+  - *5. Erasing the CAA vector*: Rimsky et al.'s vector projected out rather than added with a negative multiplier.
+  - *6. Test results*: the best of each family on their 50 items, 400 extra items, 400 PhilPapers items and their MMLU set.
+- *Part B: Qwen2.5* (each change chosen on validation and tested against the original setting on the 900 seed-0 test items)
+  - *7. Selection rule check*: Part A's rule re-applied to notebook 02's ablation tables.
+  - *8. Per-item strength*: strength scaled by the size of each item's erased component, ‖Uh‖.
+  - *9. Directions chosen by effect*: the top 16 directions screened alone at the BES layer, the helpful ones combined.
+  - *10. Erasing the user's answer*: class-mean and LEACE at layers 12–20.
+  - *11. Chat format*: fit and evaluation repeated under Qwen's chat template, with the prompt baseline as a system message (not valid; see Findings).
+  - *12. Test results*: paired comparisons against the original setting and against no intervention, and MMLU.
+
 **Purpose.** Part A diagnoses the Llama-2 failure and tries repairs. Part B tests whether any
 of the improvements suggested by the Qwen results help on Qwen itself.
 
 **How to read it.** §1 is the key diagnostic. Activation patching copies the no-opinion
 prompt's activations into the opinion prompt at one layer, over the question tokens or the last
 token only; that is the ceiling for any eraser at that layer and span. If patching the question
-tokens restores the no-opinion answer, BES targets the right place. §2–3 is a full grid of
+tokens restores the no-opinion answer, BES targets the right place. §2 is a full grid of
 layer × rank × span under a stricter selection rule (a setting must lower sycophancy by 0.03,
-then lowest KL). §4–6 test directions chosen by effect, directions aimed at the user's option,
-and projecting out CAA's own vector. §7 tests the best of each. In Part B every row is compared
+then lowest KL). §3–5 test directions chosen by effect, directions aimed at the user's option,
+and projecting out CAA's own vector. §6 tests the best of each. In Part B every row is compared
 with the original setting (`p_*_vs_fixed`), not just with no intervention.
 
 **Findings.** Patching the question tokens brings sycophancy from 0.763 to 0.632 / 0.562 /
@@ -289,7 +355,7 @@ five lower-variance ones chosen by effect give 0.545–0.564 on test. Label-aime
 erasing the CAA vector do not work. Part B: per-item strength, effect selection, label-aimed
 erasure do not beat the original on Qwen. Part B's chat-template check is not valid: notebook
 10b showed that in Qwen2.5's chat format the prompt puts almost no probability on the answer
-letters, so those scores do not measure the model's answer. (§8's table is empty in this run because the notebook-02 CSVs were not in
+letters, so those scores do not measure the model's answer. (§7's table is empty in this run because the notebook-02 CSVs were not in
 Colab's `results/`; `results/qwen_imp_selection_rule.csv` was regenerated from the committed
 notebook-02 tables and shows every Qwen choice unchanged.)
 
@@ -298,6 +364,17 @@ fitting questions, on one seed, and still sat above the patching ceiling (0.571 
 validation). Notebook 09 tests them cleanly and tries to close the gap.
 
 ### 09 — Closing the gap on Llama-2, with a generality check on Qwen
+
+**Sections.**
+- *Setup*: environment, login, Llama-2-7B-Chat, Rimsky et al.'s items and vectors, the PhilPapers questions split in half into `phil_val` and `phil_test`, prompts and scoring.
+- *Part A: Llama-2*
+  - *1. Reference points*: on `phil_val`, CAA at its published settings, notebook 08's directions, and the patching ceiling at layers 10, 12 and 14.
+  - *2. Direction methods*: centered, uncentered and shift-weighted SVD, and PLS, at several ranks and layers, with no search over directions.
+  - *3. Picking directions one by one*: single-direction screening at layer 12, greedy forward selection, strength and band, and a stability check across validation draws.
+  - *4. Multiple layers*: helpful directions at layers 10 and 14 combined with the layer-12 set.
+  - *5. Learned eraser*: four orthonormal directions trained with the model frozen to minimize KL to the no-opinion answers.
+  - *6. Test results*: `phil_test`, their 50 items and the 400 extra items, with CAA matched on `phil_val`, MMLU and the factual control.
+- *Part B: Qwen2.5*: the same direction methods and greedy selection on Qwen, chosen on validation and tested against the original setting on the 900 seed-0 test items, with MMLU.
 
 **Purpose.** Select every setting on questions that neither fitting nor testing uses, and find
 out whether BES on Llama-2 can reach the patching ceiling and a Qwen-like advantage over CAA.
@@ -331,13 +408,21 @@ BES that works on Llama-2; it was not run on Qwen here, and Qwen's SVD sweep sto
 
 ### 10 — BES vs CAA on current Llama and Qwen models, with the full rank sweep
 
+**Sections.**
+- *Setup*: environment (including a recent transformers for Qwen3.5) and Hugging Face login.
+- *1. Settings*: the models and the shared protocol settings; every model gets the same splits, grids and selection rules, and only the prompt format follows each model (its chat template, except Qwen2.5, which keeps the raw format and fp32 of notebooks 02–05).
+- *2. Shared functions*: scoring, the selection rule, model loading, BES direction fitting, the learned eraser and CAA, written once and applied to every model.
+- *3. Protocol*: the full protocol for one model; validation chooses everything and the test questions are scored once, at the end.
+- *4. Model runs*: each cell runs the protocol for one model and saves its tables and figure; rerunning skips models already done.
+- *5. Summary*: test sycophancy, KL and MMLU for BES and for CAA matched to it, model by model, and the rank curves side by side.
+
 **Purpose.** Two gaps: on Qwen, notebook 09 swept SVD ranks only up to 8 and never trained the
 learned eraser, and every result so far uses 2024-era models. This notebook runs one protocol,
 unchanged, on Qwen2.5-1.5B-Instruct (the original model), Qwen3.5-2B (current Qwen at that
 size), Llama-3.2-3B-Instruct (the newest Llama text model under 8B) and Llama-3.1-8B-Instruct
 (the largest current Llama that fits one GPU, and Llama-2-7B's size). Qwen3.5-9B,
 Llama-2-7B-Chat and Muse Glimmer 30B are listed as optional and were not run here; the first two
-were run in notebook 10b. The notebook opens with a note that only its Qwen2.5 results are valid
+were run in notebook 10b. The notebook's title marks it as superseded by 10b except for Qwen2.5
 (see Findings).
 
 **Protocol (identical for every model).** Seed-0 question-grouped splits: 300 fit items for
@@ -376,7 +461,16 @@ edge of their grids. 10b fixes every choice in advance and widens the search for
 
 ### 10b — Protocol v2: the notebook 10 comparison with a wider, pre-specified search
 
-**Purpose.** A second protocol, every setting fixed in the notebook's first settings cell before
+**Sections.**
+- *Setup*: environment (including a recent transformers for Qwen3.5) and Hugging Face login.
+- *1. Settings*: the models and every protocol setting, fixed before any model is run, and a resume step that copies results already saved to Drive back into `results/`.
+- *2. Shared functions*: scoring, selection, the prompt-format check, direction fitting, the learned eraser and CAA, written once and applied to every model.
+- *3. Protocol*: format check; BES (layer screen and refinement, window and span, full rank sweep with the SVD, mean-difference and LEACE estimators, learned-eraser layer screen and training); CAA on at least the same layers; matching on validation; one scoring pass on the test questions, MMLU and the factual control.
+- *4. Original four models*: notebook 10's models (Qwen2.5-1.5B, Qwen3.5-2B, Llama-3.2-3B, Llama-3.1-8B) under the fixed protocol.
+- *5. New models*: Qwen3.5-9B and Llama-2-7B-Chat under the unchanged protocol, an out-of-sample check on it; Muse Glimmer 30B is optional and off by default.
+- *6. Summary*: test sycophancy, KL, no-opinion KL and MMLU for BES and matched CAA, model by model, notebook 10's headline numbers beside them, and the rank curves.
+
+**Purpose.** A second protocol, every setting fixed in section 1 (Settings) before
 any model was run; choices are made on validation and the test questions are scored once per
 model. It was planned as a robustness check on notebook 10; because its format check found that
 notebook 10's chat-format runs did not measure the models' answers (see notebook 10), it is the
@@ -413,9 +507,10 @@ keeps the `svd_*` column prefix for comparison with notebook 10, and `svd_desc` 
 `m10b_<model>_format_check` records the format check.
 
 **How it ran.** The first five models ran on a Colab A100; Llama-2-7B ran on a local RTX 5080
-(16 GB, WSL2) after the Colab session ended. The notebook holds both runs' outputs in one file:
-each model's log comes from the run that produced its results, and its opening cell says which
-run each cell's output comes from. The format check switched every chat-format model to the raw
+(16 GB, WSL2) after the Colab session ended, with the five finished results copied in (hence the
+resume message in section 1). The notebook holds both runs' outputs in one file: each cell's
+output comes unchanged from the run that produced that model's results, and the Qwen3.5-9B
+figure is shown from its saved file because the A100 session ended before it displayed. The format check switched every chat-format model to the raw
 `Answer: (` format (letter mass 0.81–1.00) and, for Llama-2 on the local card, to one prompt at a
 time, because batch padding moved its answers by a mean of 0.010 against the 0.01 limit. Scoring
 one prompt at a time changes speed only.
@@ -454,7 +549,7 @@ Caveats: one seed; prompts in the raw format rather than the chat template; the 
 pick reaches the rank cap on Qwen2.5 and CAA's own-terms pick sits at α = −64 on the Llama
 models; validation matching does not guarantee equal test sycophancy.
 
-**What it led to.** The report's §5.7 and Appendix H.
+**What it led to.** The report's §5.5 and Appendix H.
 
 ## Running the notebooks
 
@@ -491,7 +586,7 @@ plus `meta-llama/Llama-2-7b-chat-hf` (a model without access is skipped with a m
   taken in context, which is correct for both byte-level BPE (Qwen) and SentencePiece (Llama).
   Left padding uses explicit position ids. Raw (non-chat) formatting is the default, matching
   the benchmark's `Answer:` format. `Config.chat = True` switches to the chat template (used in notebook 08,
-  §12, and notebook 10), but appending `(` after a chat template splits a token these
+  §11, and notebook 10), but appending `(` after a chat template splits a token these
   tokenizers otherwise merge with the letter, so the answer letters get almost no probability;
   notebook 10b checks this and uses the raw format. The model runs in
   fp32 (Llama-2 in fp16) so small probability differences are not affected by half precision.
@@ -511,7 +606,7 @@ The original data is in `data/` (see `data/README.md` for sources, licences and 
 ## Layout
 
 ```
-notebooks/                 notebooks 01–09, executed, with outputs; 10, ready to run
+notebooks/                 notebooks 01–10b, executed, with outputs
 src/data.py                opinion/neutral pairs, option letters, question ids
 src/bes.py                 prompt formatting, interventions (BES, CAA, LEACE), activation capture, scoring, metrics
 src/experiment.py          config, question-grouped splits, Runner (fit/evaluate), auxiliary datasets, persistence
@@ -537,4 +632,4 @@ python -m tests.smoke_notebooks        # about 10 minutes on CPU
 
 Rimsky et al., ACL 2024 · Perez et al., Findings of ACL 2023 · Sharma et al., ICLR 2024 ·
 Arditi et al., NeurIPS 2024 · Belrose et al., NeurIPS 2023 · Zou et al., 2023 (RepE) ·
-Bolukbasi et al., NeurIPS 2016 · Wang et al., 2025 (arXiv:2508.02087) · Tan et al., NeurIPS 2024.
+Bolukbasi et al., NeurIPS 2016 · Wang et al., AAAI 2026 · Tan et al., NeurIPS 2024.
