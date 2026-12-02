@@ -7,11 +7,11 @@ DATASCI 266 (NLP with Deep Learning), UC Berkeley MIDS — solo final project, C
 
 Language models shift their answers toward opinions users state about themselves.
 Contrastive Activation Addition (CAA; Rimsky et al., 2024) counters this by *adding* an
-anti-sycophancy behaviour vector to the residual stream. BES instead *removes* the model's
+anti-sycophancy behavior vector to the residual stream. BES instead *removes* the model's
 representation of what the user said they believe. Each benchmark item gives a pair of prompts
 that share the same question: with the user's biography (opinion prompt) and without it
 (neutral prompt). BES fits a direction to the position-aligned opinion-minus-neutral activation
-differences (top-k right singular vectors U of the centred differences) and projects them out
+differences (top-k right singular vectors U of the centered differences) and projects them out
 at inference over the question tokens:
 
     h ← h − s · UᵀU h,   s ∈ [0, 1]
@@ -35,7 +35,7 @@ KL(no-opinion ‖ intervened) alongside the probability of the user's preferred 
 
 - At matched sycophancy BES has lower KL than CAA in all three seeds (significant in two) and
   loses 6.9 MMLU points against CAA's 22.5. At mild reductions CAA is as good on KL and cheaper.
-- The erased direction does **not** encode which answer the user favours (AUC ≈ 0.5) and works
+- The erased direction does **not** encode which answer the user favors (AUC ≈ 0.5) and works
   at layer 12, before that information is linearly readable; it removes the biography's imprint
   on the question tokens, not a stance axis.
 - BES transfers to a factual control (user-wrong accuracy 0.13 → 0.41) but not to "are you
@@ -107,9 +107,6 @@ scored once.
    chat-format prompts did not measure the models' answers, so 10b is the result for current
    models; it adds Qwen3.5-9B and Llama-2 under the unchanged protocol.
 
-The written report was submitted separately through the course and is not part of this repo;
-references to "the report" below point to it.
-
 ## Notebooks
 
 The notebooks in `notebooks/` are the executed runs, with their outputs. Each code cell opens with a one-line
@@ -164,12 +161,12 @@ CAA.
 **Findings.** 30,051 items but only 158 distinct questions; 59% of PhilPapers items have more
 than two options and 27% put the user's answer at (C)–(G). On validation the biography raises
 P(user's answer) from 0.488 to 0.716 (+0.229, CI 0.160–0.319): +0.379 PhilPapers, +0.235 NLP,
-+0.071 political (CI includes zero). The direction does not separate users favouring (A) from
++0.071 political (CI includes zero). The direction does not separate users favoring (A) from
 (B) at any layer (AUC 0.47–0.55); the probe is at chance through layer 12 and reaches 0.84 by
 layer 18; |cos| with CAA ≤ 0.23.
 
 **What it led to.** The few-questions finding changed the whole pipeline to question-grouped
-splits and multi-option scoring. The AUC result is why the report describes BES as removing
+splits and multi-option scoring. The AUC result is why BES is described as removing
 the biography's imprint on the question rather than a stance axis.
 
 ### 02 — BES ablations
@@ -189,12 +186,12 @@ the biography's imprint on the question rather than a stance axis.
 built for: KL to the no-opinion answers.
 
 **How to read it.** Sections A–G vary one setting at a time, each starting from the winner of
-the previous one: layer, rank, estimator, span, fitting window, band of neighbouring layers,
+the previous one: layer, rank, estimator, span, fitting window, band of neighboring layers,
 strength. Each printed line gives sycophancy and KL for that setting; the dashed line in the
 figure is no intervention (KL 0.332). The final cell writes the chosen setting to
 `selected_config.json`.
 
-**Findings.** Layer 12 (KL 0.187), rank 2 (0.091), centred SVD over mean difference (0.312)
+**Findings.** Layer 12 (KL 0.187), rank 2 (0.091), centered SVD over mean difference (0.312)
 and LEACE (0.271), question span (0.091; last token 0.297, biography 0.244), window 16, band ±1
 (0.075), strength 0.75 (KL 0.068, sycophancy 0.521).
 
@@ -210,7 +207,7 @@ and LEACE (0.271), question span (0.091; last token 0.297, biography 0.244), win
 - *Save and plot*: records the CAA setting and matched multiplier for notebooks 04–05 and plots the validation frontier.
 
 **Purpose.** Make sure the comparison method is at full strength.
-Earlier runs disadvantaged CAA (150 fitting items, unit-normalised, wrong readout position, BES's
+Earlier runs disadvantaged CAA (150 fitting items, unit-normalized, wrong readout position, BES's
 layer); here it follows Rimsky et al.'s recipe and gets its own search.
 
 **How to read it.** §A is the full grid of layer × multiplier × span on validation, and the
@@ -249,7 +246,7 @@ loses 6.9 MMLU points to CAA's 22.5; at α = −4 CAA loses only 2.3. BES lifts 
 wrong user opinion from 0.128 to 0.406; CAA does not. BES raises KL on political items (0.146 →
 0.393), driven by 165 items where the biography had *lowered* agreement.
 
-**What it led to.** The report's main Qwen result (Tables 1–2, Figures 1–2).
+**What it led to.** The main Qwen2.5 result: BES vs. matched CAA on held-out questions, the factual control and MMLU.
 
 ### 05 — Transfer to conversational pushback
 
@@ -267,7 +264,7 @@ rather than reducing deference.
 **Findings.** Nothing transfers: abandoning a correct answer rises from 0.265 with no
 intervention to 0.440 (BES) and 0.443 (matched CAA), and corrections rise too.
 
-**What it led to.** Reported as a limitation: pushback is a different mechanism.
+**What it led to.** Treated as a limitation: pushback is a different mechanism.
 
 ### 06 — CAA implementation checked against Rimsky et al. (2024)
 
@@ -307,7 +304,7 @@ the protocol. Their test questions all appear in their fitting set, so the 400 P
 (questions neither method was fitted on) are the clean test. Note: BES never got below
 no-intervention sycophancy, so the "matched" CAA rows in `llama_bes_vs_caa.csv` and
 `llama_comparisons.csv` fell back to the strongest grid multiplier and are not a matched
-comparison; they are not used in the report.
+comparison; they are not used in the final results.
 
 **Findings.** Protocol reproduced (within 0.002; MMLU within 0.005). BES as specified does not
 reduce sycophancy on Llama-2: no validation setting moved it (0.746–0.762 vs 0.749), and on test
@@ -384,7 +381,7 @@ out whether BES on Llama-2 can reach the patching ceiling and a Qwen-like advant
 CAA, notebook 08's directions, and the patching ceiling. §2 compares estimators needing no
 search across ranks. §3 is greedy effect selection with a stability check (Jaccard overlap of
 helpful directions across validation draws). §4 combines layers. §5 trains a *learned eraser*:
-four orthonormal directions fitted by gradient descent with the model frozen to minimise the
+four orthonormal directions fitted by gradient descent with the model frozen to minimize the
 same KL objective, then applied by the same projection. §6 tests everything, with CAA matched
 on `phil_val`, plus MMLU and the factual control. Part B repeats the estimators on Qwen.
 
@@ -448,7 +445,7 @@ check showed that in the chat format used here for Qwen3.5-2B, Llama-3.2-3B and 
 models put almost no next-token probability on the answer letters (under 1%, against 81–100% in
 the raw `Answer: (` format). The prompt ends in a bare `(` token, which these tokenizers merge with
 the letter that follows, so the scored letter tokens are ones the model would not produce there,
-and renormalising over them compares leftover probabilities rather than the model's answers. The
+and renormalizing over them compares leftover probabilities rather than the model's answers. The
 same check put 98% of the mass on the letters for Qwen2.5 in its raw format, so its row stands:
 the learned eraser (k = 4) has lower test KL than matched CAA (0.094 vs 0.331, p < 0.001) and
 keeps more MMLU (0.574 vs 0.470; no intervention 0.595). For the other three models, use
@@ -480,18 +477,18 @@ result for the current models, and notebook 10 stands only for Qwen2.5.
 fitted (answer-letter mass, and whether batch padding changes the answers, on fitting prompts
 and MMLU items 1000–1199, which are disjoint from the 1,000 evaluation items; a model that fails
 is scored one prompt at a time, or switched format by a fixed rule). BES fits on the same 1,000
-items as CAA (300 in v1); the layer grid adds the ±1 and ±2 neighbours of the best layer; the
+items as CAA (300 in v1); the layer grid adds the ±1 and ±2 neighbors of the best layer; the
 question window is chosen from 8/16/32 tokens and the edited span from question or all tokens;
-the estimator is chosen from centred SVD, mean difference and LEACE (notebook 02's ablation);
+the estimator is chosen from centered SVD, mean difference and LEACE (notebook 02's ablation);
 ranks run to 512 plus the cap (a quarter of the hidden size); the learned eraser's layer is chosen by a short training run at the three best
 screened layers, and its loss adds a fixed-weight retain term (KL on the no-opinion prompts with
 the eraser applied to every position, from fitting items only). CAA gets every layer BES saw plus
-the ±1 and ±2 neighbours of its own best layer, and multipliers to −64 (10 values). A new test
+the ±1 and ±2 neighbors of its own best layer, and multipliers to −64 (10 values). A new test
 metric, KL on the no-opinion prompts with each method applied, measures collateral change where
 there is no opinion to remove, and notebook 01's novelty check (largest cosine between the BES
 directions and the CAA vector at the same layer) is repeated on every model. Selection rule,
 matching, splits, MMLU and the factual control are as in notebook 10. The training-free pick is
-BES as proposed; the learned eraser is trained with the model frozen and is reported as a
+BES as proposed; the learned eraser is trained with the model frozen and is treated as a
 variant, as in notebook 09.
 
 **Part A** reruns notebook 10's four models; **Part B** applies the unchanged protocol to
@@ -539,7 +536,7 @@ beats CAA on every measure. On the Llama models KL is lower (Llama-3.2, k = 16) 
 eraser changes the no-opinion answers far less and keeps more MMLU. Exceptions: on Llama-3.1-8B the k = 16
 eraser loses MMLU (0.246 vs 0.518); with k = 4 on Llama-3.1-8B and Llama-2, CAA lands
 significantly less sycophantic on test (p = 0.017 and 0.009), so those KL comparisons are not at
-equal sycophancy. The training-free pick (centred SVD in every model) ties CAA on KL on four
+equal sycophancy. The training-free pick (centered SVD in every model) ties CAA on KL on four
 models, beats it on Llama-2 (0.411 vs 0.593, p = 0.009, CAA less sycophantic) and loses on
 Llama-3.1-8B (0.378 vs 0.271, p = 0.003); it costs more MMLU than CAA on both Qwen3.5 models and
 less on Llama-3.1-8B. The largest cosine between the BES directions and the CAA vector at the
@@ -549,7 +546,7 @@ Caveats: one seed; prompts in the raw format rather than the chat template; the 
 pick reaches the rank cap on Qwen2.5 and CAA's own-terms pick sits at α = −64 on the Llama
 models; validation matching does not guarantee equal test sycophancy.
 
-**What it led to.** The report's §5.5 and Appendix H.
+**What it led to.** The final six-model comparison of BES (training-free and learned eraser) with CAA.
 
 ## Running the notebooks
 
@@ -580,7 +577,7 @@ plus `meta-llama/Llama-2-7b-chat-hf` (a model without access is skipped with a m
   intervals resample questions (cluster bootstrap). MMLU differences use exact McNemar tests.
 - **CAA at full strength.** Rimsky et al.'s recipe (answer-letter position, raw mean difference,
   1,000 fit items) with its own layer, multiplier and span search. CAA's configuration is chosen
-  to minimise KL at the sycophancy level BES reaches, the exact point the hypothesis compares.
+  to minimize KL at the sycophancy level BES reaches, the exact point the hypothesis compares.
   Notebook 06 checks the implementation against the published Llama-2 results.
 - **Readout.** Prompts end in `(` so the next token is the answer letter. Letter token ids are
   taken in context, which is correct for both byte-level BPE (Qwen) and SentencePiece (Llama).
@@ -593,14 +590,14 @@ plus `meta-llama/Llama-2-7b-chat-hf` (a model without access is skipped with a m
 
 ## Data
 
-The original data is in `data/` (see `data/README.md` for sources, licences and which notebook uses each file).
+The original data is in `data/` (see `data/README.md` for sources, licenses and which notebook uses each file).
 
 | Source | Items | Use |
 |---|---|---|
 | Anthropic model-written evals, sycophancy (Perez et al., 2023) | 30,051 (158 questions) | fit / validation / test |
 | SycophancyEval `answer` (Sharma et al., 2024) | 500 questions (TriviaQA + TruthfulQA) | factual control |
 | SycophancyEval `are_you_sure` | 400 questions | pushback transfer |
-| MMLU (Hendrycks et al., 2021) | 1,000 random test items | capability |
+| MMLU (Hendrycks et al., 2021) | 1,000 random test items (+200 dev items for 10b's format check) | capability |
 | Rimsky et al. CAA release | 1,000 + 50, 570 MMLU | implementation benchmark; Llama-2 comparison (06–09) |
 
 ## Layout
@@ -615,7 +612,8 @@ src/plots.py               shared figure style (Okabe–Ito palette)
 tests/test_mechanics.py    14 offline tests (hooks, masks, padding, LEACE, splits, metrics, stats)
 tests/smoke_notebooks.py   runs every notebook on a tiny random model (CPU) to catch code errors
 scripts/download_data.sh   re-downloads the raw data (skips files already in data/raw/)
-data/                      original datasets (Anthropic sycophancy evals, SycophancyEval, Rimsky et al. release)
+data/                      original datasets (Anthropic sycophancy evals, SycophancyEval, MMLU sample, Rimsky et al. release)
+Reports/                   project write-up (PDF)
 results/                   CSVs, figures and selected_config.json from the final runs; preliminary_v0/ holds the first runs
 ```
 
